@@ -1,0 +1,797 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Held-Karp Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky glass header with tabs; Visualise = graph + controls (left), DP table (right); other tabs are single-column studies. */
+:root{
+  --bg:#070913; --ink:#e9edff; --mute:#8d97c7; --line:rgba(160,175,255,.16);
+  --glass:rgba(13,17,40,.58); --glass2:rgba(24,30,66,.55);
+  --teal:#35e6c5; --violet:#8f6bff; --rose:#ff4fa3; --gold:#ffcb57;
+  --display:'Unbounded','Trebuchet MS',system-ui,sans-serif;
+  --body:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px;overflow-x:hidden}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+.app{position:relative;z-index:1;max-width:1320px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);box-shadow:0 20px 60px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;padding:14px 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;justify-content:space-between}
+.brand h1{margin:0;font:800 clamp(20px,3.2vw,30px)/1.1 var(--display);letter-spacing:-.02em;background:linear-gradient(100deg,var(--teal),var(--violet) 45%,var(--rose) 75%,var(--gold));background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:hue 12s ease-in-out infinite alternate}
+.brand p{margin:4px 0 0;color:var(--mute);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+@keyframes hue{to{background-position:100% 0}}
+nav{position:relative;display:flex;gap:2px;padding:5px;border-radius:999px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{position:relative;z-index:1;background:none;border:0;padding:9px 16px;border-radius:999px;color:var(--mute);font-weight:700;font-size:13px;white-space:nowrap;transition:color .4s var(--ease)}
+nav button[aria-selected=true]{color:#06101a}
+nav button:hover{color:var(--ink)}
+nav button[aria-selected=true]:hover{color:#06101a}
+#pill{position:absolute;z-index:0;top:5px;left:0;height:calc(100% - 10px);border-radius:999px;background:linear-gradient(110deg,var(--teal),#9be7ff 60%,var(--violet));box-shadow:0 0 28px -4px rgba(53,230,197,.6);transition:transform .6s var(--ease),width .6s var(--ease)}
+.view{display:none}
+.view.active{display:block;animation:viewIn .8s var(--ease) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(18px) scale(.995);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.lede{max-width:70ch;color:var(--mute);margin:8px 0 18px}
+h2{font:800 clamp(18px,2.4vw,24px)/1.2 var(--display);margin:0 0 6px;letter-spacing:-.02em}
+h3{font:700 13px/1.2 var(--body);margin:0 0 10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.card{padding:18px 20px}
+.grid{display:grid;gap:18px}
+.vis-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:980px){.vis-grid,.two{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{flex:1}
+.btn{background:var(--glass2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:700;font-size:13px;transition:transform .3s var(--ease),background .3s,border-color .3s,box-shadow .3s}
+.btn:hover{transform:translateY(-2px);border-color:rgba(53,230,197,.55);box-shadow:0 8px 24px -10px rgba(53,230,197,.6)}
+.btn:active{transform:translateY(0) scale(.97)}
+.btn.pri{background:linear-gradient(110deg,var(--teal),#8fe9ff);color:#04131a;border:0}
+.btn[disabled]{opacity:.45;pointer-events:none}
+select,input[type=number]{background:var(--glass2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-weight:600}
+select option{background:#10142c}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;color:var(--mute);transition:all .3s var(--ease)}
+.chip:hover,.chip.on{color:#04131a;background:var(--teal);border-color:var(--teal)}
+/* graph */
+.stage{position:relative;aspect-ratio:1/0.98;min-height:340px;border-radius:20px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:14px;top:12px;font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid var(--line);transition:color .4s,border-color .4s}
+.tag.p0{color:var(--gold)}.tag.p1{color:var(--teal)}.tag.p2{color:var(--violet)}.tag.p3{color:var(--rose)}.tag.p4{color:var(--gold);border-color:var(--gold)}
+.cap{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:14px;background:rgba(5,7,18,.82);border:1px solid var(--line);font-size:13px;line-height:1.45;min-height:58px;backdrop-filter:blur(8px)}
+.cap code{font:600 12.5px var(--mono);color:var(--teal);background:rgba(53,230,197,.1);padding:1px 6px;border-radius:6px}
+.lgd{display:flex;flex-wrap:wrap;gap:8px 16px;padding:11px 16px;margin-top:12px;font-size:12px;color:var(--mute);font-weight:600;border-radius:16px}
+.lgd span{display:inline-flex;align-items:center;gap:7px}
+.lgd i{display:inline-block;flex:none}
+.lgd .ci{width:14px;height:14px;border-radius:50%;border:2px solid}
+.lgd .sq{width:14px;height:14px;border-radius:4px;border:2px solid}
+.lgd .ln{width:22px;height:3px;border-radius:3px}
+.lgd .ln.dash{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 9px)}
+/* dock */
+.dock{display:grid;gap:14px;margin-top:14px}
+.transport{display:flex;align-items:center;justify-content:center;gap:10px}
+.ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--line);transition:transform .3s var(--ease),background .3s,box-shadow .3s}
+.ib svg{width:20px;height:20px;fill:currentColor}
+.ib:hover{transform:translateY(-3px);box-shadow:0 10px 26px -12px var(--teal);border-color:var(--teal)}
+.ib:active{transform:scale(.92)}
+.ib.big{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--violet));border:0;color:#fff;box-shadow:0 0 0 0 rgba(53,230,197,.5),0 14px 34px -10px rgba(143,107,255,.8)}
+.ib.big svg{width:26px;height:26px}
+.ib.big.playing{animation:ring 1.8s ease-out infinite}
+@keyframes ring{to{box-shadow:0 0 0 18px rgba(53,230,197,0),0 14px 34px -10px rgba(143,107,255,.8)}}
+.ib.on{background:rgba(53,230,197,.18);border-color:var(--teal);color:var(--teal)}
+.lab{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute);font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+small.lab{text-transform:none;letter-spacing:.04em}
+.lab b{font:600 14px var(--mono);color:var(--ink);letter-spacing:0;text-transform:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;background:rgba(160,175,255,.18);outline-offset:6px;margin:6px 0;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--teal);box-shadow:0 0 14px var(--teal);transition:transform .2s}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--teal);box-shadow:0 0 14px var(--teal)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.25)}
+#scrub{background:var(--phases,rgba(160,175,255,.18))}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.tg{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--mute);cursor:pointer;user-select:none;transition:all .3s var(--ease)}
+.tg input{accent-color:var(--teal);margin:0}
+.tg:has(input:checked){color:var(--ink);border-color:rgba(53,230,197,.6);background:rgba(53,230,197,.1)}
+kbd{font:600 11px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--mute)}
+/* narration */
+.narr{margin-top:14px;padding:16px 18px}
+.bits{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.bit{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:600 13px var(--mono);border:1px solid var(--line);color:var(--mute);transition:all .45s var(--ease)}
+.bit.in{background:rgba(53,230,197,.16);border-color:var(--teal);color:var(--teal)}
+.bit.i{background:var(--teal);color:#04131a;box-shadow:0 0 18px var(--teal);transform:translateY(-3px)}
+.bit.j{background:var(--rose);border-color:var(--rose);color:#fff;box-shadow:0 0 18px var(--rose);transform:translateY(-3px)}
+.say{min-height:76px;font-size:14px}
+.say .num{font-family:var(--mono);font-weight:600;color:var(--gold)}
+.say .good{color:var(--teal);font-weight:700}.say .bad{color:var(--mute);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.stat small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.stat b{font:600 17px var(--mono)}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+/* code */
+.code{font:400 12.5px/1.75 var(--mono);margin:0;padding:12px 6px;border-radius:14px;background:rgba(3,5,16,.6);border:1px solid var(--line);overflow-x:auto}
+.code span{display:block;padding:0 12px;border-left:3px solid transparent;white-space:pre;transition:background .3s,border-color .3s,color .3s;color:#9fa9d8}
+.code span.hl{background:rgba(53,230,197,.12);border-left-color:var(--teal);color:#fff}
+.code .c{color:#5f6aa0}
+/* table */
+.tbl-wrap{position:relative;max-height:620px;overflow:auto;border-radius:14px;border:1px solid var(--line);background:rgba(3,5,16,.45)}
+.tbl{min-width:max-content}
+.tr{display:grid;grid-template-columns:132px repeat(var(--n),minmax(54px,1fr));height:30px;align-items:center;border-bottom:1px solid rgba(160,175,255,.07);transition:background .35s}
+.tr.head{position:sticky;top:0;z-index:2;background:#0c1030;font:700 11px var(--mono);color:var(--mute);height:34px}
+.tr.act{background:rgba(53,230,197,.09)}
+.rh{padding-left:12px;font:500 11px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden}
+.rh b{color:var(--ink);font-weight:600;margin-right:6px}
+.c{text-align:center;font:600 12.5px var(--mono);color:#6b75a8;position:relative;height:100%;display:grid;place-items:center;transition:color .3s}
+.c.v{color:var(--ink)}
+.c small{position:absolute;right:3px;bottom:1px;font-size:8px;color:var(--violet)}
+.c.src{box-shadow:inset 0 0 0 2px var(--teal);background:rgba(53,230,197,.2)}
+.c.dst{box-shadow:inset 0 0 0 2px var(--rose);background:rgba(255,79,163,.2)}
+.c.flash{animation:flash .9s var(--ease)}
+@keyframes flash{0%{background:rgba(255,203,87,.8);color:#000;transform:scale(1.25)}100%{transform:none}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:10px 0 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* result */
+.term{font:500 13px/1.7 var(--mono);background:rgba(2,4,12,.72);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-height:84px}
+.term .p{color:var(--teal)}.term .o{color:var(--gold);font-weight:600}
+.caret{display:inline-block;width:8px;height:14px;background:var(--teal);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.ok{color:var(--teal);font-weight:700}
+/* matrix editor */
+.drawer{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease)}
+.drawer.open{grid-template-rows:1fr}
+.drawer>div{overflow:hidden;min-height:0}
+.mx{display:grid;gap:4px;margin:12px 0;overflow-x:auto;padding-bottom:4px}
+.mx input{width:100%;min-width:44px;text-align:center;padding:6px 2px;font:600 12px var(--mono)}
+.mx .h{font:700 11px var(--mono);color:var(--mute);display:grid;place-items:center}
+.mx input:disabled{opacity:.35}
+/* tables / charts */
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+.t td{padding:10px;text-align:right;font:600 13px var(--mono);border-bottom:1px solid rgba(160,175,255,.08)}
+.t th:first-child,.t td:first-child{text-align:left}
+.bar{height:8px;border-radius:99px;background:rgba(160,175,255,.12);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:99px;width:0;transition:width 1.1s var(--ease)}
+canvas.plot{width:100%;display:block;border-radius:14px;background:rgba(3,5,16,.45);border:1px solid var(--line)}
+.callout{padding:14px 16px;border-radius:14px;background:rgba(143,107,255,.12);border:1px solid rgba(143,107,255,.4);font-size:14px}
+.big-n{font:800 clamp(26px,4vw,40px)/1 var(--display);letter-spacing:-.03em}
+.formula{font:600 15px var(--mono);color:var(--gold)}
+sup{font-size:.7em}
+.steps{display:grid;gap:10px;margin:10px 0}
+.steps .btn{text-align:left}
+.steps .btn.on{background:rgba(53,230,197,.15);border-color:var(--teal)}
+/* quiz */
+.q-opt{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-weight:600;transition:all .35s var(--ease)}
+.q-opt:hover{transform:translateX(5px);border-color:var(--violet)}
+.q-opt.right{background:rgba(53,230,197,.2);border-color:var(--teal)}
+.q-opt.wrong{background:rgba(255,79,163,.18);border-color:var(--rose);animation:shake .45s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.q-exp{margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.05);font-size:14px;animation:viewIn .6s var(--ease) both}
+.flip{perspective:900px;height:180px;cursor:pointer}
+.flip>div{position:relative;width:100%;height:100%;transition:transform .8s var(--ease);transform-style:preserve-3d}
+.flip.f>div{transform:rotateY(180deg)}
+.flip .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line);background:var(--glass2);overflow:auto;font-size:14px}
+.flip .back{transform:rotateY(180deg);background:linear-gradient(140deg,rgba(53,230,197,.16),rgba(143,107,255,.2))}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.ring{width:88px;height:88px;transform:rotate(-90deg)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);opacity:0;padding:10px 18px;border-radius:999px;background:rgba(10,14,34,.92);border:1px solid var(--teal);font-weight:700;font-size:13px;transition:all .5s var(--ease);z-index:40;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="app">
+<header>
+  <div class="brand"><h1>Held-Karp Studio</h1><p>BengaluruExpress &middot; Lab Exercise 10 &middot; Travelling Salesman by Dynamic Programming</p></div>
+  <nav class="glass" id="tabs" role="tablist" aria-label="Sections">
+    <span id="pill"></span>
+    <button role="tab" data-v="visualise">Visualise</button>
+    <button role="tab" data-v="brute-vs-dp">Brute force vs DP</button>
+    <button role="tab" data-v="complexity">Complexity</button>
+    <button role="tab" data-v="heuristics">Beyond DP</button>
+    <button role="tab" data-v="viva">Viva prep</button>
+  </nav>
+</header>
+
+<!-- ============ VISUALISE ============ -->
+<section class="view" id="v-visualise">
+  <h2>Watch the DP table fill itself</h2>
+  <p class="lede">One courier, one warehouse (0), every drop-off exactly once. Press play and follow the teal path: each step extends the best known route for a subset of cities to one more city, and the table remembers the cheapest result.</p>
+  <div class="glass card" style="margin-bottom:18px">
+    <div class="row">
+      <label class="row" for="scen" style="gap:8px"><span class="lab" style="margin:0">Scenario</span>
+        <select id="scen"><option value="s1">Sample 1 &middot; n = 4</option><option value="s2">Sample 2 &middot; n = 5</option><option value="own">Own test &middot; n = 9</option><option value="rnd">Random city</option><option value="custom" hidden>Custom matrix</option></select></label>
+      <label class="row" for="nsel" style="gap:8px"><span class="lab" style="margin:0">Stops</span><input type="number" id="nsel" min="3" max="9" value="7" style="width:64px"></label>
+      <button class="btn" id="rndBtn">Randomise</button>
+      <button class="btn" id="editBtn" aria-expanded="false" aria-controls="drawer">Edit cost matrix</button>
+      <span class="sp"></span>
+      <button class="btn" id="verifyBtn">Verify with brute force</button>
+      <span id="verifyOut" style="font-size:13px"></span>
+    </div>
+    <div class="drawer" id="drawer"><div>
+      <div id="mx" class="mx"></div>
+      <div class="row"><label class="tg"><input type="checkbox" id="sym" checked> Keep symmetric</label><button class="btn pri" id="applyMx">Apply matrix</button><span id="mxMsg" style="font-size:13px;color:var(--rose)"></span></div>
+    </div></div>
+  </div>
+
+  <div class="grid vis-grid">
+    <div>
+      <div class="glass stage" id="stage"><canvas id="gc"></canvas><span class="tag p0" id="phaseTag">Ready</span><div class="cap" id="cap"></div></div>
+      <div class="glass lgd"><span><i class="sq" style="border-color:var(--gold)"></i>Warehouse (start and end)</span><span><i class="ci" style="border-color:var(--teal)"></i>On the route being built</span><span><i class="ci" style="border-color:#fff;box-shadow:0 0 8px #fff"></i>Courier is here</span><span><i class="ci" style="border-color:var(--rose)"></i>Next city being tried</span><span><i class="ln" style="background:var(--teal)"></i>Route so far</span><span><i class="ln dash" style="color:var(--gold)"></i>Edge tried: saved</span><span><i class="ln dash" style="color:var(--rose)"></i>Edge tried: skipped</span><span><i class="ln" style="background:var(--gold)"></i>Final tour</span><span><b style="font:800 10px var(--mono);background:var(--teal);color:#050712;border-radius:50%;padding:1px 5px">2</b>Visit order</span></div>
+      <div class="glass card dock">
+        <div class="transport">
+          <button class="ib" id="bRestart" title="Restart (Home)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+          <button class="ib" id="bBack" title="Step back (Left arrow)" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M15 5l-9 7 9 7z"/></svg></button>
+          <button class="ib big" id="bPlay" title="Play / pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M8 5v14l11-7z"/></svg></button>
+          <button class="ib" id="bFwd" title="Step forward (Right arrow)" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M9 5l9 7-9 7z"/></svg></button>
+          <button class="ib" id="bEnd" title="Jump to end (End)" aria-label="Jump to end"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+        </div>
+        <div>
+          <div class="lab"><span>Timeline</span><b id="scrubLbl">0 / 0</b></div>
+          <input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Timeline">
+          <div class="chips" style="margin-top:6px" id="phaseChips"></div>
+        </div>
+        <div>
+          <div class="lab"><span>Speed</span><b id="speedLbl">1&times;</b></div>
+          <input type="range" id="speed" min="-2" max="8" step="0.01" value="0" aria-label="Playback speed">
+          <div class="chips" id="speedChips" style="margin-top:6px"></div>
+        </div>
+        <div class="toggles">
+          <label class="tg"><input type="checkbox" id="tLoop"> Loop</label>
+          <label class="tg"><input type="checkbox" id="tFollow" checked> Follow table</label>
+          <label class="tg"><input type="checkbox" id="tW" checked> Edge costs</label>
+          <label class="tg"><input type="checkbox" id="tN" checked> Area names</label>
+        </div>
+        <div style="font-size:12px;color:var(--mute)"><kbd>Space</kbd> play &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> step &middot; <kbd>Home</kbd><kbd>End</kbd> jump &middot; <kbd>+</kbd><kbd>-</kbd> speed &middot; <kbd>L</kbd> loop</div>
+      </div>
+      <div class="glass narr">
+        <h3>What is happening</h3>
+        <div class="bits" id="bits"></div>
+        <div class="say" id="say"></div>
+        <div class="stats">
+          <div class="stat"><small>Step</small><b id="stStep">0</b></div>
+          <div class="stat"><small>Improved</small><b id="stUpd">0</b></div>
+          <div class="stat"><small>Kept</small><b id="stKeep">0</b></div>
+          <div class="stat"><small>Best tour</small><b id="stBest">&infin;</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="gap:18px">
+      <div class="glass card">
+        <h3>Program output</h3>
+        <div class="term" id="term"><span class="p">$</span> python held_karp.py &lt; input.txt<br><span style="color:var(--mute)">waiting for the run to finish&hellip;</span></div>
+      </div>
+      <div class="glass card">
+        <h3>DP table &middot; dp[mask][end city]</h3>
+        <div class="tbl-wrap" id="tblWrap"><div class="tbl" id="tbl"></div></div>
+        <div class="legend"><span><span class="dot" style="background:var(--teal)"></span>source state</span><span><span class="dot" style="background:var(--rose)"></span>target state</span><span><span class="dot" style="background:var(--gold)"></span>value just improved</span><span><span style="color:var(--violet);font-size:11px">&larr;j</span> parent city</span></div>
+      </div>
+      <div class="glass card">
+        <h3>Algorithm &middot; live line highlight</h3>
+        <pre class="code" id="code"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BRUTE VS DP ============ -->
+<section class="view" id="v-brute-vs-dp">
+  <h2>Brute force vs Dynamic Programming</h2>
+  <p class="lede">Self-learning task 1. The table below holds the timings recorded from the lab program in Python. Run the same race live in your browser, then drag the slider to see how the operation counts diverge.</p>
+  <div class="grid two">
+    <div class="glass card">
+      <h3>Recorded in Python (lab program)</h3>
+      <table class="t"><thead><tr><th>n</th><th>Brute force</th><th>Held-Karp</th><th>Speed-up</th></tr></thead>
+      <tbody id="recTbl"></tbody></table>
+      <p style="font-size:13px;color:var(--mute);margin:12px 0 0">Each extra stop multiplies brute force by roughly (n&minus;1). Going from n = 10 to n = 12 made it 125&times; slower. Held-Karp only grew 5.5&times;, close to the 4&times; that 2<sup>n</sup> predicts plus the n<sup>2</sup> factor.</p>
+    </div>
+    <div class="glass card">
+      <h3>Live race in your browser</h3>
+      <div class="row" style="margin-bottom:8px"><button class="btn pri" id="runBench">Run benchmark</button><span id="benchMsg" style="font-size:13px;color:var(--mute)">n = 6, 8, 10, 11, 12 on a background thread</span></div>
+      <table class="t"><thead><tr><th>n</th><th>Brute force (ms)</th><th>Held-Karp (ms)</th><th>Match</th></tr></thead><tbody id="liveTbl"></tbody></table>
+      <div id="liveBars"></div>
+    </div>
+  </div>
+  <div class="glass card" style="margin-top:18px">
+    <h3>Growth of work (log scale)</h3>
+    <div class="row" style="gap:20px;align-items:flex-end">
+      <div style="flex:1;min-width:230px"><div class="lab"><span>Locations n</span><b id="gnLbl">12</b></div><input type="range" id="gn" min="3" max="20" value="12" aria-label="Number of locations"></div>
+      <div><small class="lab" style="margin:0;white-space:nowrap">Brute force n!</small><div class="big-n" style="color:var(--rose)" id="gBF"></div><div id="gBFt" style="font-size:12px;color:var(--mute)"></div></div>
+      <div><small class="lab" style="margin:0;white-space:nowrap">Held-Karp n&sup2;&middot;2<sup>n</sup></small><div class="big-n" style="color:var(--teal)" id="gHK"></div><div id="gHKt" style="font-size:12px;color:var(--mute)"></div></div>
+    </div>
+    <canvas class="plot" id="growth" height="320" style="margin-top:14px"></canvas>
+    <p style="font-size:12px;color:var(--mute);margin:8px 0 0">Time estimates assume 10<sup>9</sup> simple operations per second.</p>
+  </div>
+</section>
+
+<!-- ============ COMPLEXITY ============ -->
+<section class="view" id="v-complexity">
+  <h2>Where every term of the complexity comes from</h2>
+  <p class="lede">Self-learning task 2. Pick a step and watch the table of subproblems grow. Each tile is one subset of cities.</p>
+  <div class="grid two">
+    <div class="glass card">
+      <div class="lab"><span>Locations n</span><b id="cnLbl">5</b></div>
+      <input type="range" id="cn" min="3" max="8" value="5" aria-label="Locations for complexity demo">
+      <div class="steps" id="cSteps">
+        <button class="btn on" data-s="1"><b>1 &middot; Subsets</b> &rarr; 2<sup>n</sup> masks</button>
+        <button class="btn" data-s="2"><b>2 &middot; End city</b> &rarr; &times; n states per mask</button>
+        <button class="btn" data-s="3"><b>3 &middot; Next city</b> &rarr; &times; n transitions per state</button>
+      </div>
+      <div class="callout" id="cText"></div>
+      <div style="margin-top:14px"><div class="big-n" id="cCount" style="color:var(--gold)">0</div><div class="formula" id="cFormula"></div></div>
+    </div>
+    <div class="glass card"><canvas class="plot" id="cc" height="420"></canvas></div>
+  </div>
+  <div class="grid two" style="margin-top:18px">
+    <div class="glass card"><h3>Brute force &middot; O(n!)</h3><p>Fix the warehouse and order the other n&minus;1 stops: (n&minus;1)! permutations, about n! up to a constant. Each one costs O(n) to add up, and nothing is reused between orders, so the work explodes.</p></div>
+    <div class="glass card"><h3>Held-Karp &middot; O(n&sup2;&middot;2<sup>n</sup>) time, O(n&middot;2<sup>n</sup>) space</h3><p>There are 2<sup>n</sup> subsets and n end cities, giving n&middot;2<sup>n</sup> table cells, which is the space. Each cell is computed by trying n previous cities, so time is n&middot;2<sup>n</sup>&middot;n. The parent table is the same size, so space stays O(n&middot;2<sup>n</sup>).</p></div>
+  </div>
+</section>
+
+<!-- ============ HEURISTICS ============ -->
+<section class="view" id="v-heuristics">
+  <h2>Beyond exact solutions</h2>
+  <p class="lede">Self-learning task 3. Nearest neighbour builds a tour greedily, then 2-opt untangles crossing edges. Press play to watch both on random points.</p>
+  <div class="grid vis-grid">
+    <div>
+      <div class="glass stage" style="aspect-ratio:1/.9"><canvas id="hc"></canvas><span class="tag p1" id="hTag">Ready</span></div>
+      <div class="glass card dock">
+        <div class="transport">
+          <button class="ib" id="hRestart" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+          <button class="ib" id="hBack" aria-label="Step back" title="Step back"><svg viewBox="0 0 24 24"><path d="M15 5l-9 7 9 7z"/></svg></button>
+          <button class="ib big" id="hPlay" aria-label="Play" title="Play / pause"><svg viewBox="0 0 24 24" id="hPlayIco"><path d="M8 5v14l11-7z"/></svg></button>
+          <button class="ib" id="hFwd" aria-label="Step forward" title="Step forward"><svg viewBox="0 0 24 24"><path d="M9 5l9 7-9 7z"/></svg></button>
+          <button class="ib" id="hEnd" aria-label="Jump to end" title="Jump to end"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+        </div>
+        <div><div class="lab"><span>Timeline</span><b id="hScrubLbl">0</b></div><input type="range" id="hScrub" min="0" max="1" value="0" step="1" aria-label="Heuristic timeline"></div>
+        <div><div class="lab"><span>Speed</span><b id="hSpeedLbl">1&times;</b></div><input type="range" id="hSpeed" min="-2" max="6" step="0.01" value="1" aria-label="Heuristic speed"></div>
+        <div class="row"><div style="flex:1;min-width:200px"><div class="lab"><span>Cities</span><b id="hnLbl">18</b></div><input type="range" id="hn" min="6" max="40" value="18" aria-label="Number of cities"></div><button class="btn" id="hNew">New random cities</button></div>
+      </div>
+    </div>
+    <div class="grid" style="gap:18px">
+      <div class="glass card">
+        <h3>Tour lengths</h3>
+        <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+          <div class="stat"><small>Now</small><b id="hNow">-</b></div>
+          <div class="stat"><small>Nearest neighbour</small><b id="hNN">-</b></div>
+          <div class="stat"><small>After 2-opt</small><b id="hOpt2">-</b></div>
+          <div class="stat"><small>Optimal (n &le; 12)</small><b id="hExact">-</b></div>
+        </div>
+        <p id="hGap" style="font-size:13px;color:var(--mute);margin:10px 0 0"></p>
+      </div>
+      <div class="glass card">
+        <h3>When is a heuristic better than DP?</h3>
+        <p style="margin:0 0 8px">Held-Karp needs about 2<sup>n</sup> memory, so it stops being practical near n = 25 and is hopeless for hundreds of stops. Nearest neighbour runs in O(n&sup2;) and 2-opt keeps improving it in seconds for thousands of stops, typically landing 5&ndash;25% above optimal.</p>
+        <p style="margin:0 0 8px">Pick a heuristic when the route must be recomputed live (new parcels arriving), when n is large, or when a slightly longer route costs less than waiting for the exact answer.</p>
+        <p style="margin:0">Keep DP for small n, for benchmarking heuristics, and when the proven optimum matters.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VIVA ============ -->
+<section class="view" id="v-viva">
+  <h2>Viva prep</h2>
+  <p class="lede">Nine questions to test yourself, then flip the cards to rehearse spoken answers.</p>
+  <div class="grid two">
+    <div class="glass card" id="quiz"></div>
+    <div class="grid" style="gap:18px;align-content:start">
+      <div class="glass card row" style="gap:20px">
+        <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(160,175,255,.18)" stroke-width="9"/><circle id="ringArc" cx="50" cy="50" r="42" fill="none" stroke="url(#rg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)"/><defs><linearGradient id="rg"><stop offset="0" stop-color="#35e6c5"/><stop offset="1" stop-color="#8f6bff"/></linearGradient></defs></svg>
+        <div><div class="big-n" id="score">0/9</div><div style="color:var(--mute);font-size:13px" id="scoreMsg">Answer to build your score</div></div>
+      </div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </div>
+</section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const INF=Infinity, REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const NAMES=['Warehouse','Indiranagar','Koramangala','Jayanagar','Malleshwaram','Hebbal','Yelahanka','HSR Layout','Electronic City'];
+const C={teal:'#35e6c5',violet:'#8f6bff',rose:'#ff4fa3',gold:'#ffcb57'};
+const fmtSet=m=>'{'+[...Array(16).keys()].filter(i=>m>>i&1).join(',')+'}';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),2200)}
+function speedTxt(s){return (s<1?+s.toFixed(2):s<10?+s.toFixed(1):Math.round(s))+'×'}
+
+/* ---------- Mesmerising background ---------- */
+(function(){
+  const cv=$('#bg'),ctx=cv.getContext('2d');let W,H,dpr,pts=[],mx=.5,my=.5,tx=.5,ty=.5,hidden=false;
+  const blobs=[[53,230,197,.55,.11,.15,0],[143,107,255,.6,.09,.12,2],[255,79,163,.45,.13,.1,4],[255,203,87,.28,.07,.16,1]];
+  const anchors=[];const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+  function init(){dpr=Math.min(devicePixelRatio||1,1.5);W=cv.width=innerWidth*dpr;H=cv.height=innerHeight*dpr;
+    const N=Math.round(clamp(innerWidth*innerHeight/16000,34,90));pts=[...Array(N)].map(()=>({x:rnd()*W,y:rnd()*H,a:rnd()*6.28,s:.12+rnd()*.3,r:(.8+rnd()*1.6)*dpr}));
+    anchors.length=0;for(let i=0;i<9;i++){const a=i/9*6.283+rnd()*.5,r=.22+rnd()*.2;anchors.push([.5+Math.cos(a)*r*1.5,.5+Math.sin(a)*r*1.1])}}
+  addEventListener('resize',init);init();
+  addEventListener('pointermove',e=>{tx=e.clientX/innerWidth;ty=e.clientY/innerHeight},{passive:true});
+  document.addEventListener('visibilitychange',()=>hidden=document.hidden);
+  const trail=[];
+  function frame(t){
+    requestAnimationFrame(frame);if(hidden)return;t/=1000;mx+=(tx-mx)*.04;my+=(ty-my)*.04;
+    ctx.globalCompositeOperation='source-over';ctx.fillStyle='#070913';ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+    for(const b of blobs){const x=(.5+Math.sin(t*b[4]+b[6])*.38+(mx-.5)*.12)*W,y=(.5+Math.cos(t*b[5]+b[6]*1.3)*.34+(my-.5)*.12)*H,r=Math.max(W,H)*b[3]*.62;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${b[0]},${b[1]},${b[2]},.2)`);g.addColorStop(.5,`rgba(${b[0]},${b[1]},${b[2]},.055)`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+    ctx.globalCompositeOperation='source-over';
+    const L=150*dpr;
+    for(const p of pts){p.a+=Math.sin(t*.3+p.s*9)*.01;p.x+=Math.cos(p.a)*p.s*dpr;p.y+=Math.sin(p.a)*p.s*dpr;
+      const dx=p.x-mx*W,dy=p.y-my*H,d=Math.hypot(dx,dy);if(d<160*dpr){p.x+=dx/d*.6;p.y+=dy/d*.6}
+      if(p.x<-20)p.x=W+20;if(p.x>W+20)p.x=-20;if(p.y<-20)p.y=H+20;if(p.y>H+20)p.y=-20}
+    ctx.lineWidth=dpr*.8;
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<L){ctx.strokeStyle=`rgba(150,175,255,${(1-d/L)*.2})`;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+    for(const p of pts){ctx.fillStyle='rgba(200,215,255,.55)';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);ctx.fill()}
+    // gold comet flying a 9-stop delivery tour
+    const k=(t*.07)%1*anchors.length,i0=Math.floor(k),f=k-i0,A=anchors[i0],B=anchors[(i0+1)%anchors.length];
+    const cx=(A[0]+(B[0]-A[0])*f+(mx-.5)*.03)*W,cy=(A[1]+(B[1]-A[1])*f+(my-.5)*.03)*H;trail.push([cx,cy]);if(trail.length>46)trail.shift();
+    ctx.strokeStyle='rgba(255,203,87,.07)';ctx.lineWidth=dpr;ctx.beginPath();anchors.forEach((a,i)=>{const x=(a[0])*W,y=a[1]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.stroke();
+    for(let i=1;i<trail.length;i++){ctx.strokeStyle=`rgba(255,203,87,${i/trail.length*.55})`;ctx.lineWidth=dpr*2.2*i/trail.length;ctx.beginPath();ctx.moveTo(trail[i-1][0],trail[i-1][1]);ctx.lineTo(trail[i][0],trail[i][1]);ctx.stroke()}
+    ctx.shadowColor='#ffcb57';ctx.shadowBlur=18*dpr;ctx.fillStyle='#fff3c8';ctx.beginPath();ctx.arc(cx,cy,2.6*dpr,0,6.283);ctx.fill();ctx.shadowBlur=0;
+    if(REDUCED){}
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ---------- Tabs ---------- */
+const VIEWS=['visualise','brute-vs-dp','complexity','heuristics','viva'];
+function showView(id,push){
+  if(!VIEWS.includes(id))id='visualise';
+  $$('.view').forEach(v=>v.classList.toggle('active',v.id==='v-'+id));
+  $$('#tabs button').forEach(b=>{const on=b.dataset.v===id;b.setAttribute('aria-selected',on);if(on){const p=$('#pill');p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft-5}px)`;b.scrollIntoView({block:'nearest',inline:'center'})}});
+  if(push&&location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+  document.dispatchEvent(new CustomEvent('viewchange',{detail:id}));
+}
+$$('#tabs button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.v,true)));
+addEventListener('hashchange',()=>showView(location.hash.slice(1)));
+addEventListener('resize',()=>showView(location.hash.slice(1)||'visualise'));
+const isActive=id=>$('#v-'+id).classList.contains('active');
+
+/* ---------- Algorithm: trace of Held-Karp ---------- */
+function buildTrace(cost){
+  const n=cost.length,size=1<<n,dp=new Float64Array(size*n).fill(INF),par=new Int8Array(size*n).fill(-1),ev=[];
+  dp[n]=0;ev.push({t:'init'});
+  for(let mask=1;mask<size;mask+=2)for(let i=0;i<n;i++){
+    if(!(mask>>i&1)||dp[mask*n+i]===INF)continue;
+    for(let j=0;j<n;j++){if(mask>>j&1)continue;
+      const nm=mask|1<<j,k=nm*n+j,src=dp[mask*n+i],cand=src+cost[i][j],old=dp[k],oldPar=par[k],upd=cand<old;
+      if(upd){dp[k]=cand;par[k]=i}
+      ev.push({t:'relax',mask,i,j,nm,cand,old,oldPar,upd,c:cost[i][j],src});
+    }}
+  const full=size-1;let best=INF,last=-1;
+  for(let i=1;i<n;i++){const d=dp[full*n+i],total=d+cost[i][0],upd=total<=best;ev.push({t:'close',i,total,prevBest:best,prevLast:last,upd,c:cost[i][0],d});if(upd){best=total;last=i}}
+  let cur=last,m=full;while(cur!==0){ev.push({t:'trace',city:cur,mask:m});const p=par[m*n+cur];m^=1<<cur;cur=p}
+  ev.push({t:'trace',city:0,mask:1});
+  const nRelax=ev.filter(e=>e.t==='relax').length;
+  return {ev,n,best,last,full,b:[1,1+nRelax,1+nRelax+(n-1)]};
+}
+function solveHK(cost){const n=cost.length,size=1<<n,dp=new Float64Array(size*n).fill(INF),par=new Int8Array(size*n).fill(-1);dp[n]=0;
+  for(let m=1;m<size;m+=2)for(let i=0;i<n;i++){const v=dp[m*n+i];if(v===INF)continue;for(let j=0;j<n;j++){if(m>>j&1)continue;const k=(m|1<<j)*n+j,c=v+cost[i][j];if(c<dp[k]){dp[k]=c;par[k]=i}}}
+  let best=INF,last=-1;const f=size-1;for(let i=1;i<n;i++){const t=dp[f*n+i]+cost[i][0];if(t<=best){best=t;last=i}}
+  const r=[0];let m=f,c=last;const p=[];while(c!==0){p.push(c);const q=par[m*n+c];m^=1<<c;c=q}return{best,route:r.concat(p.reverse(),[0])}}
+function bruteJS(cost){const n=cost.length,used=new Uint8Array(n);used[0]=1;let best=INF;
+  (function rec(cnt,cur,d){if(cnt===n){const t=d+cost[cur][0];if(t<best)best=t;return}for(let j=1;j<n;j++)if(!used[j]){used[j]=1;rec(cnt+1,j,d+cost[cur][j]);used[j]=0}})(1,0,0);return best}
+function randCity(n,seed){let s=seed||(Math.random()*1e9|0)+1;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const p=[...Array(n)].map(()=>[r()*100,r()*100]);return p.map(a=>p.map(b=>Math.round(Math.hypot(a[0]-b[0],a[1]-b[1]))))}
+const SC={
+  s1:[[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]],
+  s2:[[0,12,29,22,13],[12,0,19,3,25],[29,19,0,21,23],[22,3,21,0,4],[13,25,23,4,0]],
+  own:[[0,29,20,21,16,31,100,12,4],[29,0,15,29,28,40,72,21,29],[20,15,0,15,14,25,81,9,23],[21,29,15,0,4,12,92,12,25],[16,28,14,4,0,16,94,9,20],[31,40,25,12,16,0,95,24,36],[100,72,81,92,94,95,0,90,101],[12,21,9,12,9,24,90,0,15],[4,29,23,25,20,36,101,15,0]]
+};
+const CODE=[
+ ['init','dp[1][0] = 0                          <c># base case: only the warehouse</c>'],
+ ['loop','for mask in 1 .. 2^n-1 (bit 0 set):    <c># smallest subsets first</c>'],
+ ['loop','  for i in mask:                       <c># where the courier is now</c>'],
+ ['loop','    for j not in mask:                 <c># next drop-off</c>'],
+ ['calc','      nmask = mask | (1 << j)'],
+ ['calc','      cand  = dp[mask][i] + cost[i][j]'],
+ ['upd','      if cand < dp[nmask][j]:'],
+ ['upd','          dp[nmask][j] = cand; parent[nmask][j] = i'],
+ ['close','best = min(dp[full][i] + cost[i][0] for i in 1..n-1)'],
+ ['trace','walk parent[][] back from the best i  <c># rebuild the route</c>']
+];
+</script>
+<script>
+/* ---------- Visualiser ---------- */
+const V={cost:null,n:0,tr:null,S:null,pos:0,t:0,playing:false,speed:1,loop:false,follow:true,showW:true,showN:true,cur:null,touched:new Set(),upd:0,keep:0,holdUntil:0,userScroll:0,scroll:0,lastKey:'',anim:[],pts:[],trail:[],typed:-1};
+const speedOf=v=>Math.pow(2,v);
+$('#code').innerHTML=CODE.map((l,i)=>`<span data-k="${l[0]}" data-i="${i}">${l[1]}</span>`).join('');
+$('#speedChips').innerHTML=[.25,1,4,16,64,256].map(s=>`<button class="chip" data-s="${s}">${speedTxt(s)}</button>`).join('');
+$('#speedChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)setSpeed(+b.dataset.s)});
+function setSpeed(s){V.speed=clamp(s,.25,256);$('#speed').value=Math.log2(V.speed);$('#speedLbl').textContent=speedTxt(V.speed);$$('#speedChips .chip').forEach(c=>c.classList.toggle('on',+c.dataset.s===Math.round(V.speed*100)/100))}
+$('#speed').addEventListener('input',e=>setSpeed(speedOf(+e.target.value)));
+
+function resetState(){const n=V.n,sz=1<<n;V.S={dp:new Float64Array(sz*n).fill(INF),par:new Int8Array(sz*n).fill(-1),best:INF,last:-1,traced:[]};V.pos=0;V.t=0;V.upd=0;V.keep=0;V.cur=null}
+function applyEv(e,d){const S=V.S,n=V.n;
+  if(e.t==='init'){S.dp[n]=d>0?0:INF;V.touched.add(n)}
+  else if(e.t==='relax'){const k=e.nm*n+e.j;if(e.upd){if(d>0){S.dp[k]=e.cand;S.par[k]=e.i;V.upd++}else{S.dp[k]=e.old;S.par[k]=e.oldPar;V.upd--}V.touched.add(k)}else V.keep+=d}
+  else if(e.t==='close'){if(e.upd){if(d>0){S.best=e.total;S.last=e.i}else{S.best=e.prevBest;S.last=e.prevLast}}}
+  else if(e.t==='trace'){d>0?S.traced.push(e.city):S.traced.pop()}}
+function seek(k){k=clamp(Math.round(k),0,V.tr.ev.length);const ev=V.tr.ev;V.touched.clear();
+  while(V.pos<k)applyEv(ev[V.pos++],1);while(V.pos>k)applyEv(ev[--V.pos],-1);
+  V.cur=V.pos?ev[V.pos-1]:null;refreshCells();onPos()}
+
+/* table */
+function buildTable(){const n=V.n,rows=[];$('#tbl').style.setProperty('--n',n);
+  rows.push(`<div class="tr head"><div class="rh">mask &middot; set</div>${[...Array(n).keys()].map(i=>`<div class="c">${i}</div>`).join('')}</div>`);
+  for(let m=1;m<(1<<n);m+=2){let c='';for(let i=0;i<n;i++)c+=(m>>i&1)&&(i||m===1)?`<div class="c" id="c${m}_${i}">&infin;</div>`:`<div class="c"></div>`;
+    rows.push(`<div class="tr" id="r${m}"><div class="rh"><b>${m.toString(2).padStart(n,'0')}</b>${fmtSet(m)}</div>${c}</div>`)}
+  $('#tbl').innerHTML=rows.join('');V.cells=new Map();V.rowEls=new Map();V.hi=[];V.scroll=0;$('#tblWrap').scrollTop=0}
+function cell(k){const n=V.n,m=Math.floor(k/n),i=k%n;let e=V.cells.get(k);if(!e){e=document.getElementById(`c${m}_${i}`);V.cells.set(k,e)}return e}
+function paintCell(k,flash){const e=cell(k);if(!e)return;const v=V.S.dp[k],p=V.S.par[k];
+  e.innerHTML=v===INF?'&infin;':v+(p>=0?`<small>&larr;${p}</small>`:'');e.classList.toggle('v',v!==INF);
+  if(flash){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}}
+function refreshCells(){const t=V.touched;
+  if(t.size>300){const n=V.n;for(let m=1;m<(1<<n);m+=2)for(let i=0;i<n;i++)if((m>>i&1)&&(i||m===1))paintCell(m*n+i,false)}
+  else t.forEach(k=>paintCell(k,t.size<4));
+  t.clear()}
+function highlight(){V.hi.forEach(e=>e.classList.remove('src','dst','act'));V.hi=[];const e=V.cur,n=V.n;if(!e)return;
+  const mark=(el,c)=>{if(el){el.classList.add(c);V.hi.push(el)}};
+  if(e.t==='relax'){mark(cell(e.mask*n+e.i),'src');mark(cell(e.nm*n+e.j),'dst');mark(document.getElementById('r'+e.mask),'act')}
+  else if(e.t==='close'){mark(cell(V.tr.full*n+e.i),'src');mark(document.getElementById('r'+V.tr.full),'act')}}
+
+/* narration */
+const lbl=v=>v===INF?'∞':v;
+function narrate(){const e=V.cur,n=V.n,N=V.tr.ev.length;let h='',ph=0,line=[];
+  if(!e){h='Press <b>play</b>. Held-Karp finds the cheapest path to every pair (subset of visited cities, current city), smallest subsets first. Nothing is known yet.';ph=0}
+  else if(e.t==='init'){ph=0;line=['init'];h='<b>Base case.</b> <span class="num">dp['+fmtSet(1)+'][0] = 0</span>: the courier is at the warehouse and has visited only the warehouse.'}
+  else if(e.t==='relax'){ph=1;line=['calc'];if(e.upd)line.push('upd');
+    h=`Extend <span class="num">dp[${fmtSet(e.mask)}][${e.i}] = ${e.src}</span> to city ${e.j}: candidate = ${e.src} + cost[${e.i}][${e.j}] (${e.c}) = <span class="num">${e.cand}</span>. `+
+      (e.upd?`<span class="good">${e.old===INF?'First route to this state':'Better than '+e.old}. dp[${fmtSet(e.nm)}][${e.j}] = ${e.cand}, parent = ${e.i}.</span>`:`<span class="bad">Not better than ${e.old}. Kept.</span>`)}
+  else if(e.t==='close'){ph=2;line=['close'];h=`<b>Close the loop.</b> dp[full][${e.i}] + cost[${e.i}][0] = ${e.d} + ${e.c} = <span class="num">${e.total}</span>. `+(e.upd?`<span class="good">New best tour.</span>`:`<span class="bad">Best stays ${e.prevBest}.</span>`)}
+  else{ph=V.pos===N?4:3;line=['trace'];h=V.pos===N?`<span class="good"><b>Done.</b> Minimum tour cost = ${V.tr.best}.</span> The route was rebuilt by following the parent table backwards from city ${V.tr.last}.`:`<b>Trace back.</b> The best tour ends at city ${V.tr.last}. Step to its parent in the table: city ${e.city} joins the route.`}
+  $('#say').innerHTML=h;
+  const names=['Ready','Filling table','Closing loop','Tracing route','Optimal tour'],tag=$('#phaseTag');tag.textContent=e?(ph===0?'Base case':names[ph]):'Ready';tag.className='tag p'+(e&&ph===0?0:ph===0?0:ph);
+  $$('#code span').forEach(s=>s.classList.toggle('hl',line.includes(s.dataset.k)||(e&&e.t==='relax'&&s.dataset.k==='loop'&&false)));
+  const bits=$$('#bits .bit');bits.forEach((b,k)=>{let c='bit';if(e&&e.t==='relax'){if(e.mask>>k&1)c+=' in';if(k===e.i)c+=' i';if(k===e.j)c+=' j'}else if(e&&e.t==='close'){c+=' in'+(k===e.i?' i':'')}else if(e&&e.t==='trace'&&V.S.traced.includes(k))c+=' in';b.className=c})}
+function onPos(){const N=V.tr.ev.length,k=V.pos+'|'+(V.cur&&V.cur.t);
+  $('#scrub').value=V.pos;$('#scrubLbl').textContent=V.pos+' / '+N;$('#stStep').textContent=V.pos;$('#stUpd').textContent=V.upd;$('#stKeep').textContent=V.keep;
+  $('#stBest').textContent=V.S.best===INF?'∞':V.S.best;narrate();caption();highlight();result();
+  if(V.pos===N&&!V.doneAt)V.doneAt=performance.now();if(V.pos<N)V.doneAt=0;
+  if(V.pos===N)V.playing&&0}
+function result(){const N=V.tr.ev.length,el=$('#term'),done=V.pos===N;
+  if(!done){V.typed=-1;el.innerHTML='<span class="p">$</span> python held_karp.py &lt; input.txt<br><span style="color:var(--mute)">'+(V.pos?'running&hellip; '+Math.round(V.pos/N*100)+'%':'waiting for the run to finish&hellip;')+'</span>';return}
+  if(V.typed===1)return;V.typed=1;const route=V.S.traced.slice().reverse().concat(0),full=[0].concat(V.S.traced.slice().reverse().slice(0));
+  const tour=[0,...V.S.traced.slice(0,-1).reverse(),0];const txt=[String(V.tr.best),tour.join(' -> ')];let i=0,j=0;
+  el.innerHTML='<span class="p">$</span> python held_karp.py &lt; input.txt<br><span class="o" id="o1"></span><br><span class="o" id="o2"></span><span class="caret"></span>';
+  const t0=performance.now(),total=txt[0].length+txt[1].length,tick=()=>{const c=Math.min(total,Math.floor((performance.now()-t0)/28));const a=txt[0].slice(0,c),b=txt[1].slice(0,Math.max(0,c-txt[0].length));const o1=$('#o1'),o2=$('#o2');if(!o1||V.typed!==1)return;o1.textContent=a;o2.textContent=b;if(c<total)requestAnimationFrame(tick)};tick()}
+
+/* graph canvas */
+const G={cv:$('#gc'),ctx:$('#gc').getContext('2d'),w:0,h:0,dpr:1};
+function sizeG(){const r=$('#stage').getBoundingClientRect();G.dpr=Math.min(devicePixelRatio||1,2);G.w=r.width;G.h=r.height;G.cv.width=r.width*G.dpr;G.cv.height=r.height*G.dpr}
+new ResizeObserver(sizeG).observe($('#stage'));
+function layout(){const n=V.n,cx=G.w/2,cy=G.h/2+4,R=Math.min(G.w*.36,G.h*.37);V.pts=[...Array(n)].map((_,k)=>{const a=-Math.PI/2+k/n*Math.PI*2;return[cx+Math.cos(a)*R,cy+Math.sin(a)*R,a]})}
+function pathOf(mask,i){const S=V.S,n=V.n,out=[];let g=0;while(g++<20){out.push(i);if(mask===1&&i===0)break;const p=S.par[mask*n+i];mask^=1<<i;i=p;if(i<0)break}return out.reverse()}
+function glowLine(ctx,pts,col,w,blur,alpha=1,dash){if(pts.length<2)return;ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=col;ctx.shadowBlur=blur;if(dash)ctx.setLineDash(dash);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.restore()}
+function alongLine(pts,f){let L=0;const seg=[];for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);L+=d}let t=f*L;for(let i=0;i<seg.length;i++){if(t<=seg[i]){const u=t/seg[i];return[pts[i][0]+(pts[i+1][0]-pts[i][0])*u,pts[i][1]+(pts[i+1][1]-pts[i][1])*u]}t-=seg[i]}return pts[pts.length-1]}
+function pill(ctx,x,y,txt,col){ctx.save();ctx.font='700 11px '+MONO();const bw=ctx.measureText(txt).width+12;ctx.fillStyle='rgba(7,9,19,.94)';ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.beginPath();ctx.roundRect(x-bw/2,y-9,bw,18,9);ctx.fill();ctx.stroke();ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y+.5);ctx.restore()}
+function arrowAt(ctx,a,b,u,col){const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u,g=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.save();ctx.translate(x,y);ctx.rotate(g);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore()}
+const MONO=()=>getComputedStyle(document.body).getPropertyValue('--mono'),DISP=()=>getComputedStyle(document.body).getPropertyValue('--display'),BODY=()=>getComputedStyle(document.body).getPropertyValue('--body');
+function drawRoute(ctx,idx,P,col,blur,wd,costs){const pts=idx.map(k=>P[k]);glowLine(ctx,pts,col,wd,blur,.95);
+  for(let i=0;i<idx.length-1;i++){arrowAt(ctx,pts[i],pts[i+1],.72,col);if(costs)pill(ctx,pts[i][0]+(pts[i+1][0]-pts[i][0])*.42,pts[i][1]+(pts[i+1][1]-pts[i][1])*.42,V.cost[idx[i]][idx[i+1]],col)}}
+function badge(ctx,x,y,txt,col){ctx.save();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fill();ctx.fillStyle='#050712';ctx.font='800 10px '+MONO();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y+.5);ctx.restore()}
+function drawGraph(now,dt){const ctx=G.ctx,w=G.w,h=G.h,n=V.n;if(!n||!w)return;ctx.setTransform(G.dpr,0,0,G.dpr,0,0);ctx.clearRect(0,0,w,h);
+  if(V.pts.length!==n||V.lw!==w+'x'+h){const cx=w/2,cy=h/2-24,R=Math.min(w*.33,(h-150)*.5);V.pts=[...Array(n)].map((_,k)=>{const a=-Math.PI/2+k/n*Math.PI*2;return[cx+Math.cos(a)*R,cy+Math.sin(a)*R,a]});V.lw=w+'x'+h}
+  const P=V.pts,e=V.cur,f=V.playing?clamp(V.t-V.pos,0,1):(now/1100)%1,r=clamp(w*.042,15,23);
+  ctx.lineWidth=1;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){ctx.strokeStyle='rgba(150,170,255,.16)';ctx.beginPath();ctx.moveTo(P[a][0],P[a][1]);ctx.lineTo(P[b][0],P[b][1]);ctx.stroke();
+    if(V.showW){const u=.28+((a+b)%4)*.15,x=P[a][0]+(P[b][0]-P[a][0])*u,y=P[a][1]+(P[b][1]-P[a][1])*u,t=String(V.cost[a][b]);ctx.save();ctx.font='600 11px '+MONO();const bw=ctx.measureText(t).width+9;ctx.fillStyle='rgba(10,14,36,.92)';ctx.strokeStyle='rgba(170,185,255,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-bw/2,y-8,bw,16,6);ctx.fill();ctx.stroke();ctx.fillStyle='#cdd6ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+.5);ctx.restore()}}
+  const done=V.pos===V.tr.ev.length;let target=new Array(n).fill(0).map(()=>[0,0,0]),order=null;
+  if(e&&e.t==='relax'){order=pathOf(e.mask,e.i);drawRoute(ctx,order,P,C.teal,16,3.5,true);
+    const ext=[P[e.i],P[e.j]];glowLine(ctx,ext,e.upd?C.gold:C.rose,3,14,.95,[7,6]);pill(ctx,(ext[0][0]+ext[1][0])/2,(ext[0][1]+ext[1][1])/2,'+'+e.c+(e.upd?'  ✔':'  ✖'),e.upd?C.gold:C.rose);
+    const q=alongLine(ext,clamp(f*1.4,0,1));ctx.save();ctx.fillStyle='#fff';ctx.shadowColor=C.rose;ctx.shadowBlur=20;ctx.beginPath();ctx.arc(q[0],q[1],4.5,0,7);ctx.fill();ctx.restore();
+    for(let k=0;k<n;k++){target[k][0]=e.mask>>k&1;target[k][1]=k===e.i;target[k][2]=k===e.j}}
+  else if(e&&e.t==='close'){order=pathOf(V.tr.full,e.i);drawRoute(ctx,order,P,C.violet,16,3.5,true);glowLine(ctx,[P[e.i],P[0]],C.gold,3,14,.95,[7,6]);pill(ctx,(P[e.i][0]+P[0][0])/2,(P[e.i][1]+P[0][1])/2,'+'+e.c+' home',C.gold);for(let k=0;k<n;k++){target[k][0]=1;target[k][1]=k===e.i}}
+  else if(e&&e.t==='trace'&&!done){const tr=V.S.traced.slice().reverse();order=tr;drawRoute(ctx,tr,P,C.gold,18,4,true);for(let k=0;k<n;k++)target[k][0]=V.S.traced.includes(k)?1:0}
+  if(done){const tour=[0,...V.S.traced.slice(0,-1).reverse(),0];order=tour.slice(0,-1);drawRoute(ctx,tour,P,C.gold,20,4,true);const pts=tour.map(k=>P[k]);
+    const u=(now*.00018)%1,q=alongLine(pts,u);V.trail.push(q);if(V.trail.length>30)V.trail.shift();
+    V.trail.forEach((t,i)=>{ctx.fillStyle=`rgba(255,236,170,${i/V.trail.length*.5})`;ctx.beginPath();ctx.arc(t[0],t[1],1+i/V.trail.length*3,0,7);ctx.fill()});
+    ctx.save();ctx.fillStyle='#fff';ctx.shadowColor=C.gold;ctx.shadowBlur=26;ctx.beginPath();ctx.arc(q[0],q[1],6,0,7);ctx.fill();ctx.restore();
+    const mx=w/2,my=h/2-24;ctx.save();ctx.fillStyle='rgba(7,9,19,.72)';ctx.beginPath();ctx.roundRect(mx-70,my-34,140,68,16);ctx.fill();ctx.restore();
+    ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='800 '+clamp(w*.07,26,40)+'px '+DISP();ctx.textBaseline='middle';ctx.fillText(V.tr.best,mx,my-6);
+    ctx.font='700 10px '+BODY();ctx.fillStyle='rgba(255,230,160,.9)';ctx.fillText('MINIMUM TOUR COST',mx,my+20)}
+  else if(!e){ctx.textAlign='center';ctx.fillStyle='rgba(200,215,255,.4)';ctx.font='700 12px '+BODY();ctx.fillText('PRESS PLAY',w/2,h/2-24)}
+  for(let k=0;k<n;k++){const A=V.anim[k]||(V.anim[k]=[0,0,0]),s=1-Math.exp(-dt*14);for(let q=0;q<3;q++)A[q]+=(target[k][q]-A[q])*s;
+    const [x,y]=P[k],pulse=1+.12*Math.sin(now/260+k);ctx.save();
+    const col=A[2]>.4?C.rose:A[1]>.4?'#fff':A[0]>.4?C.teal:k===0?C.gold:'rgba(160,175,255,.75)';
+    ctx.shadowColor=A[2]>.4?C.rose:A[0]>.4||A[1]>.4?C.teal:k===0?C.gold:'transparent';ctx.shadowBlur=8+(A[0]+A[1]+A[2])*16;
+    const rr=r*(1+A[1]*.22+A[2]*.15*pulse);ctx.fillStyle='rgba(9,12,32,.95)';ctx.strokeStyle=col;ctx.lineWidth=2.2+A[1]*1.5;ctx.beginPath();
+    if(k===0){const s2=rr*1.9;ctx.roundRect(x-s2/2,y-s2/2,s2,s2,8)}else ctx.arc(x,y,rr,0,7);ctx.fill();ctx.stroke();ctx.restore();
+    ctx.fillStyle=A[1]>.4?'#fff':col;ctx.font='700 '+Math.round(r*.85)+'px '+MONO();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(k,x,y+1);
+    if(order){const oi=order.indexOf(k);if(oi>0&&!(done&&k===0))badge(ctx,x+r*.95,y-r*.95,oi,done?C.gold:e&&e.t==='close'?C.violet:C.teal)}
+    if(V.showN){ctx.fillStyle='rgba(215,225,255,.8)';ctx.font='600 11px '+BODY();const cs=Math.cos(P[k][2]),sn=Math.sin(P[k][2]);ctx.textAlign=cs>.35?'left':cs<-.35?'right':'center';ctx.fillText(NAMES[k],x+cs*(r+12),y+sn*(r+14)+(Math.abs(cs)<=.35?(sn<0?-2:4):0))}}
+}
+/* caption under the diagram, in plain words */
+function caption(){const e=V.cur,el=$('#cap'),n=V.n,N=V.tr.ev.length,R=a=>a.join(' → ');let h='';
+  if(!e)h='<b>How to read this:</b> the courier starts at the <span style="color:var(--gold)">warehouse (0)</span>. Press play and watch a route grow one city at a time. Numbers on arrows are travel costs.';
+  else if(e.t==='init')h='<b>Start:</b> the courier is at the warehouse. Route so far: <code>0</code>, cost 0.';
+  else if(e.t==='relax'){const p=pathOf(e.mask,e.i);h=`<b>Route so far</b> <code>${R(p)}</code> costs <b>${e.src}</b>. <b>Try</b> driving on to city ${e.j} (+${e.c}) = <b>${e.cand}</b>. `+(e.upd?`<span style="color:var(--gold)">Cheapest way found to reach ${e.j} after visiting this set, so it is saved.</span>`:`<span style="color:var(--mute)">An equal or cheaper way is already saved, so this is skipped.</span>`)}
+  else if(e.t==='close'){const p=pathOf(V.tr.full,e.i);h=`<b>All cities visited:</b> <code>${R(p)}</code> costs ${e.d}. Drive home (+${e.c}) = <b>${e.total}</b>. `+(e.upd?'<span style="color:var(--gold)">Best round trip so far.</span>':'<span style="color:var(--mute)">Not better than the best.</span>')}
+  else if(V.pos<N)h=`<b>Rebuilding the best tour</b> by following saved parent cities backwards: <code>${R(V.S.traced.slice().reverse())}</code>`;
+  else{const t=[0,...V.S.traced.slice(0,-1).reverse(),0];h=`<b>Optimal tour:</b> <code>${R(t)}</code> &middot; total cost <b>${V.tr.best}</b>`}
+  el.innerHTML=h}
+</script>
+<script>
+/* ---------- Visualiser controls ---------- */
+function setScenario(m,key,silent){V.cost=m;V.n=m.length;V.tr=buildTrace(m);V.doneAt=0;V.typed=-1;V.trail=[];V.anim=[];V.lw='';
+  resetState();buildTable();$('#bits').innerHTML=[...Array(V.n).keys()].map(k=>`<div class="bit">${k}</div>`).join('');
+  const N=V.tr.ev.length,b=V.tr.b;$('#scrub').max=N;
+  const pc=['var(--gold)','var(--teal)','var(--violet)','var(--rose)'],cuts=[0,b[0],b[1],b[2],N].map(x=>x/N*100);
+  $('#scrub').style.setProperty('--phases','linear-gradient(90deg,'+[0,1,2,3].map(i=>`${pc[i]} ${cuts[i]}% ${cuts[i+1]}%`).join(',')+')');
+  $('#phaseChips').innerHTML=[['Base',0],['Fill table',b[0]],['Close loop',b[1]],['Trace route',b[2]],['Result',N]].map(c=>`<button class="chip" data-k="${c[1]}">${c[0]}</button>`).join('');
+  $('#verifyOut').textContent='';buildMatrix();if(!silent){V.playing=!REDUCED;syncPlay()}seek(0);if(key)$('#scen').value=key;$('#nsel').value=V.n}
+$('#phaseChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){V.t=+b.dataset.k;seek(V.t)}});
+function syncPlay(){$('#playIco').innerHTML=V.playing?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';$('#bPlay').classList.toggle('playing',V.playing);$('#bPlay').setAttribute('aria-label',V.playing?'Pause':'Play')}
+function toggle(){const N=V.tr.ev.length;if(!V.playing&&V.pos>=N){V.t=0;seek(0)}V.playing=!V.playing;V.holdUntil=0;syncPlay()}
+function step(d){V.playing=false;syncPlay();V.t=clamp(V.pos+d,0,V.tr.ev.length);seek(V.t)}
+$('#bPlay').onclick=toggle;$('#bBack').onclick=()=>step(-1);$('#bFwd').onclick=()=>step(1);
+$('#bRestart').onclick=()=>{V.t=0;seek(0)};$('#bEnd').onclick=()=>{V.playing=false;syncPlay();V.t=V.tr.ev.length;seek(V.t)};
+$('#scrub').addEventListener('input',e=>{V.t=+e.target.value;seek(V.t)});
+$('#tLoop').onchange=e=>V.loop=e.target.checked;$('#tFollow').onchange=e=>V.follow=e.target.checked;
+$('#tW').onchange=e=>V.showW=e.target.checked;$('#tN').onchange=e=>V.showN=e.target.checked;
+['wheel','touchstart'].forEach(ev=>$('#tblWrap').addEventListener(ev,()=>V.userScroll=performance.now()+3000,{passive:true}));
+addEventListener('keydown',e=>{if(!isActive('visualise')||e.target.matches('input[type=number],input[type=text],select'))return;
+  if(e.key===' '&&e.target.matches('button'))return;const k=e.key;
+  const map={' ':toggle,ArrowRight:()=>step(1),ArrowLeft:()=>step(-1),Home:()=>$('#bRestart').click(),End:()=>$('#bEnd').click(),'+':()=>setSpeed(V.speed*1.5),'=':()=>setSpeed(V.speed*1.5),'-':()=>setSpeed(V.speed/1.5),l:()=>{const c=$('#tLoop');c.checked=!c.checked;c.onchange({target:c});toast('Loop '+(c.checked?'on':'off'))},L:()=>$('#tLoop').click()};
+  if(map[k]){if(!(e.target.matches('input[type=range]')&&(k==='ArrowLeft'||k==='ArrowRight'||k==='Home'||k==='End')))e.preventDefault(),map[k]()}});
+
+/* scenario & matrix */
+$('#scen').onchange=e=>{const v=e.target.value;if(v==='rnd')setScenario(randCity(clamp(+$('#nsel').value||7,3,9)),'rnd');else if(SC[v])setScenario(SC[v],v)};
+$('#rndBtn').onclick=()=>setScenario(randCity(clamp(+$('#nsel').value||7,3,9)),'rnd');
+$('#nsel').onchange=()=>$('#rndBtn').click();
+$('#editBtn').onclick=()=>{const d=$('#drawer'),o=d.classList.toggle('open');$('#editBtn').setAttribute('aria-expanded',o)};
+function buildMatrix(){const n=V.n,g=$('#mx');g.style.gridTemplateColumns=`28px repeat(${n},minmax(44px,1fr))`;let h='<span></span>'+[...Array(n).keys()].map(i=>`<span class="h">${i}</span>`).join('');
+  for(let i=0;i<n;i++){h+=`<span class="h">${i}</span>`;for(let j=0;j<n;j++)h+=`<input type="number" min="0" id="m${i}_${j}" value="${V.cost[i][j]}" ${i===j?'disabled':''} aria-label="cost ${i} to ${j}">`}
+  g.innerHTML=h;$('#mxMsg').textContent=''}
+$('#mx').addEventListener('input',e=>{if(!$('#sym').checked)return;const m=/m(\d+)_(\d+)/.exec(e.target.id);if(m)$(`#m${m[2]}_${m[1]}`).value=e.target.value});
+$('#applyMx').onclick=()=>{const n=V.n,M=[];for(let i=0;i<n;i++){M.push([]);for(let j=0;j<n;j++){const v=i===j?0:+$(`#m${i}_${j}`).value;if(!Number.isInteger(v)||v<0){$('#mxMsg').textContent=`Cost ${i}→${j} must be a whole number, 0 or more.`;return}M[i].push(v)}}
+  const o=$('#scen option[value=custom]');o.hidden=false;o.textContent=`Custom matrix · n = ${n}`;setScenario(M,'custom');toast('Custom matrix loaded')};
+$('#verifyBtn').onclick=()=>{const o=$('#verifyOut'),t=performance.now(),b=bruteJS(V.cost),ms=(performance.now()-t).toFixed(1);
+  o.innerHTML=b===V.tr.best?`<span class="ok">✓ Brute force agrees: ${b}</span> <span style="color:var(--mute)">(${ms} ms)</span>`:`<span style="color:var(--rose)">Mismatch: brute ${b}, DP ${V.tr.best}</span>`};
+
+/* main loop */
+let lastT=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  if(!V.tr||!isActive('visualise'))return;const N=V.tr.ev.length;
+  if(V.playing){
+    if(V.pos>=N){if(V.loop){if(!V.holdUntil)V.holdUntil=now+3500;else if(now>=V.holdUntil){V.holdUntil=0;V.t=0;seek(0)}}else{V.playing=false;syncPlay()}}
+    else{V.t=Math.min(N,V.t+dt*2*V.speed);const k=Math.floor(V.t);if(k!==V.pos)seek(k)}}
+  if(V.follow&&now>V.userScroll&&V.cur){const wrap=$('#tblWrap'),m=V.cur.t==='relax'?V.cur.mask:V.cur.t==='close'?V.tr.full:V.tr.full,idx=(m-1)/2,
+      tgt=34+idx*30-wrap.clientHeight/2+15,max=wrap.scrollHeight-wrap.clientHeight,T=clamp(tgt,0,max);
+    if(Math.abs(T-wrap.scrollTop)>.6)wrap.scrollTop+=(T-wrap.scrollTop)*(1-Math.exp(-dt*9))}
+  drawGraph(now,dt)}
+requestAnimationFrame(frame);
+setSpeed(1);
+</script>
+<script>
+/* ---------- Brute force vs DP ---------- */
+const REC=[[6,.00003,.00006],[8,.00120,.00028],[10,.10570,.00190],[12,13.21716,.01051]];
+$('#recTbl').innerHTML=REC.map(r=>`<tr><td>${r[0]}</td><td>${r[1].toFixed(5)} s</td><td>${r[2].toFixed(5)} s</td><td style="color:${r[1]/r[2]>1?'var(--teal)':'var(--rose)'}">${(r[1]/r[2]).toFixed(1)}&times;</td></tr>`).join('');
+const WSRC=`
+function gen(n){let s=n*977+13;const r=()=>(s=(s*16807)%2147483647)/2147483647;const p=[];for(let i=0;i<n;i++)p.push([r()*100,r()*100]);return p.map(a=>p.map(b=>Math.round(Math.hypot(a[0]-b[0],a[1]-b[1]))))}
+function bf(c){const n=c.length,u=new Uint8Array(n);u[0]=1;let best=Infinity;(function rec(k,cur,d){if(k===n){const t=d+c[cur][0];if(t<best)best=t;return}for(let j=1;j<n;j++)if(!u[j]){u[j]=1;rec(k+1,j,d+c[cur][j]);u[j]=0}})(1,0,0);return best}
+function hk(c){const n=c.length,S=1<<n,dp=new Float64Array(S*n).fill(Infinity);dp[n]=0;for(let m=1;m<S;m+=2)for(let i=0;i<n;i++){const v=dp[m*n+i];if(v===Infinity)continue;for(let j=0;j<n;j++){if(m>>j&1)continue;const k=(m|1<<j)*n+j,x=v+c[i][j];if(x<dp[k])dp[k]=x}}let b=Infinity;for(let i=1;i<n;i++){const t=dp[(S-1)*n+i]+c[i][0];if(t<b)b=t}return b}
+onmessage=e=>{for(const n of e.data){const c=gen(n);let t=performance.now();const a=bf(c),tb=performance.now()-t;t=performance.now();const b=hk(c),th=performance.now()-t;postMessage({n,tb,th,ok:a===b})}postMessage({done:1})}`;
+let benchBusy=false;
+$('#runBench').onclick=()=>{if(benchBusy)return;benchBusy=true;$('#runBench').disabled=true;$('#liveTbl').innerHTML='';$('#liveBars').innerHTML='';$('#benchMsg').textContent='Running…';
+  const rows=[];const fin=()=>{benchBusy=false;$('#runBench').disabled=false;$('#benchMsg').textContent='Finished. Run again for fresh timings.'};
+  let w;try{w=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})))}catch(e){$('#benchMsg').textContent='This browser blocked the background thread.';fin();return}
+  w.onerror=()=>{$('#benchMsg').textContent='Benchmark could not start in this viewer.';w.terminate();fin()};
+  w.onmessage=e=>{const d=e.data;if(d.done){w.terminate();fin();return}rows.push(d);const max=Math.max(...rows.map(r=>r.tb));
+    $('#liveTbl').insertAdjacentHTML('beforeend',`<tr style="animation:viewIn .5s both"><td>${d.n}</td><td>${d.tb.toFixed(2)}</td><td>${d.th.toFixed(2)}</td><td class="ok">${d.ok?'✓':'✗'}</td></tr>`);
+    $('#liveBars').innerHTML=rows.map(r=>`<div style="margin-top:8px;font-size:12px;color:var(--mute)">n = ${r.n}<div class="bar"><i data-w="${Math.max(2,r.tb/max*100)}" style="background:var(--rose)"></i></div><div class="bar"><i data-w="${Math.max(.6,r.th/max*100)}" style="background:var(--teal)"></i></div></div>`).join('');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>$$('#liveBars i').forEach(i=>i.style.width=i.dataset.w+'%')))};
+  w.postMessage([6,8,10,11,12])};
+const fact=n=>{let f=1;for(let i=2;i<=n;i++)f*=i;return f};
+function sci(x){if(x<1e6)return Math.round(x).toLocaleString();const e=Math.floor(Math.log10(x));return (x/Math.pow(10,e)).toFixed(2)+'×10<sup>'+e+'</sup>'}
+function human(ops){const s=ops/1e9;if(s<1e-3)return(s*1e6).toFixed(1)+' µs';if(s<1)return(s*1e3).toFixed(1)+' ms';if(s<60)return s.toFixed(1)+' s';if(s<3600)return(s/60).toFixed(1)+' min';if(s<86400)return(s/3600).toFixed(1)+' hours';if(s<3.15e7)return(s/86400).toFixed(1)+' days';const y=s/3.156e7;return y<1e6?y.toFixed(1)+' years':sci(y)+' years'}
+const GR={n:12,show:12,p:0,t0:0};
+function growthText(n){const a=fact(n),b=n*n*Math.pow(2,n);$('#gnLbl').textContent=n;$('#gBF').innerHTML=sci(a);$('#gHK').innerHTML=sci(b);$('#gBFt').innerHTML='≈ '+human(a);$('#gHKt').innerHTML='≈ '+human(b)}
+$('#gn').oninput=e=>{GR.n=+e.target.value;growthText(GR.n)};growthText(12);
+function fitCanvas(cv,hh){const w=cv.clientWidth,d=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*d)||cv.height!==Math.round(hh*d)){cv.width=Math.round(w*d);cv.height=Math.round(hh*d)}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return[c,w,hh]}
+function drawGrowth(now,dt){const[c,W,H]=fitCanvas($('#growth'),320);c.clearRect(0,0,W,H);const L=44,R=14,T=14,B=30,pw=W-L-R,ph=H-T-B,Y=v=>T+ph-(v/19)*ph,X=n=>L+(n-3)/17*pw;
+  GR.p=Math.min(1,GR.p+dt/1.4);const p=1-Math.pow(1-GR.p,3);GR.show+=(GR.n-GR.show)*(1-Math.exp(-dt*10));
+  c.font='11px '+getComputedStyle(document.body).getPropertyValue('--mono');c.textAlign='right';c.textBaseline='middle';
+  for(let e=0;e<=18;e+=3){c.strokeStyle='rgba(160,175,255,.12)';c.beginPath();c.moveTo(L,Y(e));c.lineTo(W-R,Y(e));c.stroke();c.fillStyle='#8d97c7';c.fillText('1e'+e,L-6,Y(e))}
+  c.textAlign='center';for(let n=3;n<=20;n+=1){if(n%2===1||n===20)continue;c.fillStyle='#8d97c7';c.fillText(n,X(n),H-12)}
+  const lim=3+17*p;
+  [[n=>(n*Math.log(n)-n+.5*Math.log(2*Math.PI*n)+1/(12*n))/Math.LN10,C.rose],[n=>Math.log10(n*n*Math.pow(2,n)),C.teal]].forEach(([f,col])=>{
+    c.save();c.strokeStyle=col;c.lineWidth=3;c.shadowColor=col;c.shadowBlur=14;c.beginPath();for(let n=3;n<=lim;n+=.1){const y=Y(f(n));n===3?c.moveTo(X(n),y):c.lineTo(X(n),y)}c.stroke();c.restore();
+    const gx=X(Math.min(GR.show,lim));if(GR.show<=lim){c.fillStyle='#fff';c.shadowColor=col;c.shadowBlur=16;c.beginPath();c.arc(gx,Y(f(GR.show)),6,0,7);c.fill();c.shadowBlur=0}});
+  c.strokeStyle='rgba(255,255,255,.25)';c.setLineDash([4,5]);c.beginPath();c.moveTo(X(GR.show),T);c.lineTo(X(GR.show),T+ph);c.stroke();c.setLineDash([]);
+  c.textAlign='left';c.fillStyle=C.rose;c.fillText('n!',L+8,T+10);c.fillStyle=C.teal;c.fillText('n²·2ⁿ',L+36,T+10)}
+
+/* ---------- Complexity ---------- */
+const CX={n:5,s:1,t0:performance.now(),shown:0};
+const CTXT={1:'Every subset of the n cities is a possible "visited so far" set. Each city is in or out, so there are <b>2<sup>n</sup></b> masks. Bit 0 is always set, so half are used, which only changes the constant.',
+ 2:'For each subset the courier must be standing at one of its cities. That is <b>n</b> choices of end city, so the table has <b>n&middot;2<sup>n</sup></b> cells. This is also the space complexity, with a parent table of the same size.',
+ 3:'To fill one cell dp[mask][i] we try every possible previous city j, which is <b>n</b> more checks. Total work: n &times; n &times; 2<sup>n</sup> = <b>n&sup2;&middot;2<sup>n</sup></b>.'};
+function cxSet(){const n=CX.n,T=Math.pow(2,n);$('#cnLbl').textContent=n;$('#cText').innerHTML=CTXT[CX.s];
+  $$('#cSteps .btn').forEach(b=>b.classList.toggle('on',+b.dataset.s===CX.s));CX.t0=performance.now();
+  CX.target=[T,n*T,n*n*T][CX.s-1];$('#cFormula').innerHTML=['2<sup>'+n+'</sup> = '+T+' subsets',n+' × 2<sup>'+n+'</sup> = '+n*T+' states',n+'² × 2<sup>'+n+'</sup> = '+n*n*T+' transitions'][CX.s-1]}
+$('#cn').oninput=e=>{CX.n=+e.target.value;cxSet()};$('#cSteps').onclick=e=>{const b=e.target.closest('.btn');if(b){CX.s=+b.dataset.s;cxSet()}};cxSet();
+const easeBack=u=>{const c=1.70158;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2)};
+function drawCX(now,dt){const[c,W,H]=fitCanvas($('#cc'),420);c.clearRect(0,0,W,H);const n=CX.n,T=1<<n,cols=[0,0,0,4,4,8,8,16,16][n],rows=T/cols,g=Math.min(W/cols,H/rows),s=g*.84,ox=(W-g*cols)/2,oy=(H-g*rows)/2,el=(now-CX.t0)/1000,pc=Math.ceil(Math.sqrt(n));
+  CX.shown+=(CX.target-CX.shown)*(1-Math.exp(-dt*5));$('#cCount').textContent=Math.round(CX.shown).toLocaleString();
+  for(let m=0;m<T;m++){const x=ox+(m%cols)*g+(g-s)/2,y=oy+Math.floor(m/cols)*g+(g-s)/2,pop=m.toString(2).split('1').length-1,hue=165+pop/n*170;
+    const u=clamp((el*(REDUCED?9:1)-m/T*.8)/.55,0,1),k=easeBack(u);if(u<=0)continue;const cx=x+s/2,cy=y+s/2;
+    c.save();c.translate(cx,cy);c.scale(k,k);c.fillStyle=`hsla(${hue},80%,58%,${CX.s===1?.55:.16})`;c.strokeStyle=`hsla(${hue},85%,65%,.85)`;c.lineWidth=1.5;c.beginPath();c.roundRect(-s/2,-s/2,s,s,s*.18);c.fill();c.stroke();
+    if(CX.s>=2){const pr=s/(pc*2+1),u2=clamp((el-m/T*.5)/.5,0,1);for(let i=0;i<n;i++){const px=-s/2+s/(pc+1)*((i%pc)+1),py=-s/2+s/(pc+1)*(Math.floor(i/pc)+1),on=m>>i&1;
+      c.fillStyle=on?`hsl(${hue},90%,70%)`:'rgba(160,175,255,.2)';c.beginPath();c.arc(px,py,pr*(on?.9:.5)*u2,0,7);c.fill();
+      if(CX.s===3&&on){const ph=((el*.9+i*.13+m*.017)%1);c.strokeStyle=`hsla(${hue},90%,75%,${1-ph})`;c.lineWidth=1;c.beginPath();c.arc(px,py,pr*(.9+ph*2.2),0,7);c.stroke()}}}
+    c.restore()}}
+document.addEventListener('viewchange',e=>{if(e.detail==='brute-vs-dp'){GR.p=0;GR.show=3}if(e.detail==='complexity')cxSet()});
+</script>
+<script>
+/* ---------- Heuristics: nearest neighbour + 2-opt ---------- */
+const H={n:18,pts:[],D:[],snaps:[],pos:0,t:0,playing:false,speed:1,b:[0,0],lw:''};
+const hc=$('#hc'),hx=hc.getContext('2d');
+function hBuild(){const n=H.n=+$('#hn').value;$('#hnLbl').textContent=n;H.pts=[...Array(n)].map(()=>[.06+Math.random()*.88,.08+Math.random()*.84]);
+  H.D=H.pts.map(a=>H.pts.map(b=>Math.hypot(a[0]-b[0],a[1]-b[1])*100));const D=H.D,len=t=>t.reduce((s,v,i)=>s+D[v][t[(i+1)%t.length]],0);
+  const snaps=[],seen=new Set([0]);let tour=[0],cur=0;snaps.push({tour:[0],closed:false,ph:0,len:0,msg:'Start at the warehouse (0).'});
+  while(tour.length<n){let bj=-1,bd=INF;for(let j=0;j<n;j++)if(!seen.has(j)&&D[cur][j]<bd){bd=D[cur][j];bj=j}seen.add(bj);tour=tour.concat(bj);snaps.push({tour:tour.slice(),closed:false,ph:0,len:tour.slice(1).reduce((s,v,i)=>s+D[tour[i]][v],0),msg:`Nearest unvisited city to ${cur} is ${bj}.`,head:bj});cur=bj}
+  snaps.push({tour:tour.slice(),closed:true,ph:1,len:len(tour),msg:'Return to the warehouse. Nearest-neighbour tour complete.'});H.nn=len(tour);H.b=[snaps.length-1,0];
+  let improved=true,guard=0;while(improved&&guard++<400){improved=false;for(let i=1;i<n-1&&!improved;i++)for(let k=i+1;k<n&&!improved;k++){const a=tour[i-1],b=tour[i],c=tour[k],d=tour[(k+1)%n];
+    if(D[a][b]+D[c][d]-D[a][c]-D[b][d]>1e-9){const seg=tour.slice(i,k+1).reverse();tour=tour.slice(0,i).concat(seg,tour.slice(k+1));improved=true;
+      snaps.push({tour:tour.slice(),closed:true,ph:2,len:len(tour),rem:[[a,b],[c,d]],add:[[a,c],[b,d]],msg:`2-opt: replace edges ${a}–${b} and ${c}–${d} with ${a}–${c} and ${b}–${d}. Crossing removed.`})}}}
+  H.opt2=len(tour);H.snaps=snaps;H.pos=0;H.t=0;H.playing=false;hSync();$('#hScrub').max=snaps.length-1;
+  H.exact=n<=12?solveHK(D).best:null;
+  $('#hNN').textContent=H.nn.toFixed(1);$('#hOpt2').textContent=H.opt2.toFixed(1);$('#hExact').textContent=H.exact==null?'n > 12':H.exact.toFixed(1);
+  $('#hGap').innerHTML=H.exact!=null?`Nearest neighbour is <b style="color:var(--rose)">${((H.nn/H.exact-1)*100).toFixed(1)}%</b> above optimal. After 2-opt the gap shrinks to <b style="color:var(--teal)">${((H.opt2/H.exact-1)*100).toFixed(1)}%</b>.`:`2-opt shortened the greedy tour by <b style="color:var(--teal)">${((1-H.opt2/H.nn)*100).toFixed(1)}%</b>. Held-Karp would need ${(n*Math.pow(2,n)).toLocaleString()} table cells here.`;hSeek(0)}
+function hSync(){$('#hPlayIco').innerHTML=H.playing?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';$('#hPlay').classList.toggle('playing',H.playing)}
+function hSeek(k){H.pos=clamp(Math.round(k),0,H.snaps.length-1);const s=H.snaps[H.pos];$('#hScrub').value=H.pos;$('#hScrubLbl').textContent=H.pos+' / '+(H.snaps.length-1);$('#hNow').textContent=s.len.toFixed(1);
+  const tag=$('#hTag');tag.textContent=['Nearest neighbour','NN complete','2-opt improving'][s.ph]+(s.ph===2&&H.pos===H.snaps.length-1?' · local optimum':'');tag.className='tag p'+[1,2,3][s.ph]}
+$('#hPlay').onclick=()=>{if(!H.playing&&H.pos>=H.snaps.length-1){H.t=0;hSeek(0)}H.playing=!H.playing;hSync()};
+$('#hBack').onclick=()=>{H.playing=false;hSync();H.t=Math.max(0,H.pos-1);hSeek(H.t)};$('#hFwd').onclick=()=>{H.playing=false;hSync();H.t=Math.min(H.snaps.length-1,H.pos+1);hSeek(H.t)};
+$('#hRestart').onclick=()=>{H.t=0;hSeek(0)};$('#hEnd').onclick=()=>{H.playing=false;hSync();H.t=H.snaps.length-1;hSeek(H.t)};
+$('#hScrub').oninput=e=>{H.t=+e.target.value;hSeek(H.t)};
+$('#hSpeed').oninput=e=>{H.speed=Math.pow(2,+e.target.value);$('#hSpeedLbl').textContent=speedTxt(H.speed)};
+$('#hn').oninput=hBuild;$('#hNew').onclick=hBuild;
+function drawHeur(now,dt){const w=hc.clientWidth,h=hc.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w)return;if(hc.width!==Math.round(w*d)||hc.height!==Math.round(h*d)){hc.width=Math.round(w*d);hc.height=Math.round(h*d)}
+  hx.setTransform(d,0,0,d,0,0);hx.clearRect(0,0,w,h);
+  if(H.playing){if(H.pos>=H.snaps.length-1){H.playing=false;hSync()}else{H.t=Math.min(H.snaps.length-1,H.t+dt*2*H.speed);const k=Math.floor(H.t);if(k!==H.pos)hSeek(k)}}
+  const s=H.snaps[H.pos],f=H.playing?clamp(H.t-H.pos,0,1):(now/1200)%1,P=H.pts.map(p=>[22+p[0]*(w-44),22+p[1]*(h-44)]),col=s.ph===2?C.violet:C.teal,tour=s.tour;
+  const edge=(a,b,c,wd,bl,al,dash)=>glowLine(hx,[P[a],P[b]],c,wd,bl,al,dash);
+  for(let i=0;i<tour.length-1;i++)edge(tour[i],tour[i+1],col,2.5,10,.9);if(s.closed)edge(tour[tour.length-1],tour[0],col,2.5,10,.9);
+  if(s.rem)s.rem.forEach(e=>edge(e[0],e[1],C.gold,2,8,clamp(1-f*1.2,.15,1),[5,6]));if(s.add)s.add.forEach(e=>edge(e[0],e[1],C.rose,3.5,18,1));
+  for(let k=0;k<P.length;k++){const x=P[k][0],y=P[k][1],head=s.head===k,inT=tour.includes(k);hx.save();hx.shadowColor=head?C.gold:k===0?C.gold:inT?col:'transparent';hx.shadowBlur=head?24:10;hx.fillStyle=head?'#fff':k===0?C.gold:inT?'#cfeaff':'rgba(160,175,255,.55)';
+    hx.beginPath();if(k===0)hx.roundRect(x-6,y-6,12,12,3);else hx.arc(x,y,head?6.5:4.5,0,7);hx.fill();hx.restore()}}
+
+/* ---------- Quiz ---------- */
+const QZ=[
+ ['What does dp[mask][i] store?',['Cheapest cost of a route that starts at 0, visits exactly the cities in mask and ends at city i','Number of cities in mask','Distance from city 0 to city i','Cost of the full tour'],0,'The state needs the visited set and the current city: the future only depends on those two things.'],
+ ['What is the base case?',['dp[0][0] = 0','dp[1][0] = 0 (mask with only the warehouse)','dp[full][0] = 0','dp[1][1] = 0'],1,'Mask 1 has only bit 0 set: the courier is at the warehouse having visited just it.'],
+ ['Which recurrence is correct?',['dp[mask][i] = min over j of dp[mask without i][j] + cost[j][i]','dp[mask][i] = max over j of dp[mask][j] + cost[i][j]','dp[mask][i] = dp[mask][i-1] + cost[i-1][i]','dp[mask][i] = cost[0][i]'],0,'Remove i from the set, take the best way to have ended at some j, then travel j to i.'],
+ ['What is the time complexity of Held-Karp?',['O(n!)','O(2^n)','O(n^2 * 2^n)','O(n^3)'],2,'2^n masks x n end cities x n previous cities.'],
+ ['How is the actual route recovered?',['Re-run brute force on the best cost','Store parent[mask][i] and walk it backwards from the best end city','Sort the cities by distance','It cannot be recovered'],1,'Each improvement records which j it came from. Following those links from dp[full][best i] rebuilds the tour in reverse.'],
+ ['For n = 16, about how many dp cells are there (n * 2^n)?',['256','65,536','1,048,576','4,294,967,296'],2,'16 x 65,536 = 1,048,576, which is why the lab limits n to 16.'],
+ ['Roughly how many orders does brute force try for n = 12 (11! with the warehouse fixed)?',['About 1,320','About 40 million','About 479 million','About 4 billion'],1,'11! = 39,916,800. That is why it took 13 seconds in Python while Held-Karp took 10 ms.'],
+ ['Why does DP beat brute force here?',['It uses less memory','It reuses answers to overlapping subproblems (same subset, same end city)','It skips cheap edges','It uses randomness'],1,'Many permutations share the same prefix set and end city, so DP solves each (subset, end) pair once.'],
+ ['When would you prefer nearest neighbour or 2-opt over Held-Karp?',['n is small and exactness is required','n is in the hundreds or thousands, or routes must be recomputed quickly','The matrix is symmetric','Costs are integers'],1,'Held-Karp memory grows as 2^n. Heuristics are fast and usually within a few percent to a quarter of optimal.']
+];
+const Q={i:0,score:0,done:false};
+function renderQ(){const el=$('#quiz');if(Q.i>=QZ.length){el.innerHTML=`<h3>Finished</h3><div class="big-n">${Q.score} / ${QZ.length}</div><p>${Q.score>=8?'You are ready for the viva.':Q.score>=5?'Good base. Re-read the explanations you missed.':'Replay the visualiser, then try again.'}</p><button class="btn pri" id="qAgain">Try again</button>`;$('#qAgain').onclick=()=>{Q.i=0;Q.score=0;setScore();renderQ()};return}
+  const q=QZ[Q.i];el.innerHTML=`<h3>Question ${Q.i+1} of ${QZ.length}</h3><div style="height:4px;border-radius:9px;background:rgba(160,175,255,.15);margin:-2px 0 14px"><div style="height:100%;width:${Q.i/QZ.length*100}%;border-radius:9px;background:linear-gradient(90deg,var(--teal),var(--violet))"></div></div><p style="font-weight:700;font-size:16px;margin:0 0 6px">${q[0]}</p>${q[1].map((o,i)=>`<button class="q-opt" data-i="${i}">${o}</button>`).join('')}<div id="qx"></div>`;
+  $$('.q-opt',el).forEach(b=>b.onclick=()=>{if(Q.done)return;Q.done=true;const i=+b.dataset.i,ok=i===q[2];if(ok)Q.score++;b.classList.add(ok?'right':'wrong');$$('.q-opt',el)[q[2]].classList.add('right');setScore();
+    $('#qx').innerHTML=`<div class="q-exp"><b style="color:${ok?'var(--teal)':'var(--rose)'}">${ok?'Correct.':'Not quite.'}</b> ${q[3]}</div><button class="btn pri" id="qNext" style="margin-top:12px">${Q.i===QZ.length-1?'See score':'Next question'}</button>`;$('#qNext').onclick=()=>{Q.i++;Q.done=false;renderQ()}})}
+function setScore(){$('#score').textContent=Q.score+'/'+QZ.length;$('#ringArc').style.strokeDashoffset=264*(1-Q.score/QZ.length);$('#scoreMsg').textContent=Q.i?`${Q.i} answered`:'Answer to build your score'}
+const VIVA=[['Explain the state.','dp[mask][i]: cheapest path from 0 covering exactly the cities in mask and ending at i.'],['Why bitmasks?','A subset of up to 16 cities fits in one integer, so lookups and set updates are O(1).'],['Time complexity?','O(n²·2ⁿ): 2ⁿ masks, n end cities, n previous cities each.'],['Space complexity?','O(n·2ⁿ) for dp, and the parent table is the same size.'],['How do you print the route?','Walk parent[mask][i] backwards from the best last city, clearing bits, then reverse the list.'],['Why is greedy not enough?','Nearest neighbour can lock in an early cheap edge that forces expensive ones later. Sample 2 gives 71 instead of 68.'],['Largest n you can run?','About 20 to 25 in compiled code, limited by 2ⁿ memory. Python at n = 16 took about half a second here.'],['Is the answer unique?','The cost is. On a symmetric matrix the reverse tour has equal cost, and ties can give other routes.']];
+$('#cards').innerHTML=VIVA.map(v=>`<div class="flip" tabindex="0" role="button" aria-label="Flip card"><div><div class="face"><h3 style="margin:0 0 8px">Viva</h3><b style="font-size:16px">${v[0]}</b><span style="color:var(--mute);font-size:12px;margin-top:10px">Tap to reveal</span></div><div class="face back">${v[1]}</div></div></div>`).join('');
+$$('.flip').forEach(f=>{f.onclick=()=>f.classList.toggle('f');f.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f.classList.toggle('f')}}});
+
+/* ---------- Global loop for the other tabs, then start ---------- */
+let lt2=performance.now();
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-lt2)/1000);lt2=now;
+  if(isActive('brute-vs-dp'))drawGrowth(now,dt);if(isActive('complexity'))drawCX(now,dt);if(isActive('heuristics'))drawHeur(now,dt)})(performance.now());
+$('#hSpeedLbl').textContent='1×';$('#hSpeed').value=0;
+hBuild();renderQ();setScore();
+setScenario(SC.s2,'s2');
+showView(location.hash.slice(1)||'visualise');
+document.fonts&&document.fonts.ready.then(()=>showView(location.hash.slice(1)||'visualise'));
+</script>
+
+</body></html>
